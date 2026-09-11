@@ -36,3 +36,49 @@ CALL sp_get_monthly_executive_report(2017, 11);
 
 CALL sp_get_monthly_executive_report(2018, 3);
 
+
+
+-- acid transaction ile güvenli sipariş iptali prosedürü oluşturuyoruz
+
+DROP PROCEDURE IF EXISTS sp_cancel_order_with_transaction;
+
+DELIMITER //
+
+CREATE PROCEDURE sp_cancel_order_with_transaction(
+    IN p_order_id VARCHAR(32),
+    OUT p_result_message VARCHAR(100)
+)
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        SET p_result_message = 'HATA: Islem sirasinda hata olustu, tum degisiklikler geri alindi (ROLLBACK)!';
+    END;
+
+    START TRANSACTION;
+        UPDATE orders
+        SET order_status = 'canceled'
+        WHERE order_id = p_order_id
+        ;
+        INSERT INTO order_status_audit_log (
+            order_id, old_status, new_status, changed_at, changed_by
+        )
+        VALUES (
+            p_order_id, 'delivered', 'canceled', NOW(), CURRENT_USER()
+        )
+        ;
+    COMMIT;
+    SET p_result_message = 'BASARILI: Siparis iptal edildi ve log kaydi olusturuldu (COMMIT).';
+
+END //
+
+DELIMITER ;
+
+CALL sp_cancel_order_with_transaction('e481f51cbdc54678b7cc49136f2d6af7', @mesaj);
+
+SELECT @mesaj;
+
+SELECT *
+FROM order_status_audit_log
+ORDER BY log_id
+DESC LIMIT;
