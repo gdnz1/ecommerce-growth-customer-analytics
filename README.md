@@ -1,28 +1,18 @@
-# 🛒 E-Commerce Growth & Customer Analytics Engine
-### End-to-End Enterprise Database Architecture, Advanced SQL Analytics, ACID Transactions & Performance Optimization
+# E-commerce growth and customer analytics
 
-[![MySQL 8.0](https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Pandas](https://img.shields.io/badge/Pandas-150458?style=for-the-badge&logo=pandas&logoColor=white)](https://pandas.pydata.org/)
-[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-D71F00?style=for-the-badge&logo=sqlalchemy&logoColor=white)](https://www.sqlalchemy.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+SQL analysis of the public [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) dataset: about 100k orders placed in Brazil between 2016 and 2018. The project covers the schema, data loading, data quality checks, customer and revenue analysis, and query optimization.
 
----
+**Built with:** MySQL 8.0, Python (pandas, SQLAlchemy)
 
-## 📌 Executive Summary
+## What it covers
 
-This project is an **Enterprise-Grade E-Commerce Analytics Engine and Database Architecture** built on the Brazilian E-Commerce public dataset (**Olist**, ~100k orders from 2016 to 2018, $15.4M+ GMV).
+- **Schema and loading:** 8 related tables with foreign keys, loaded from CSV with a Python script
+- **Data quality:** missing and inconsistent value checks, price outliers with the IQR method, cleaned views
+- **Analysis:** RFM segmentation, cohort retention, Pareto analysis, delivery performance, products bought together
+- **Database programming:** stored procedures with transactions, an audit trigger, a user-defined function
+- **Optimization:** single-column, composite and covering indexes, and range partitioning, checked with `EXPLAIN` and `EXPLAIN ANALYZE`
 
-Unlike standard dashboard-focused projects, this repository demonstrates full-stack database engineering:
-- **Relational DDL Schema & Automated Python ETL:** 8 interconnected normalized tables with strict constraints, foreign key integrity, and batch multi-insert processing.
-- **Data Quality & Automated Hygiene Scorecard:** Unified `UNION ALL` quality scorecard, IQR price outlier detection engine, delivery SLA compliance tracking, and enriched views.
-- **Advanced Business Analytics:** Pure SQL implementations of **RFM Customer Segmentation**, **Cohort Retention Heatmap Matrices**, **Pareto (80/20) Revenue Concentration**, **State Delivery Bottleneck Analysis**, and **Market Basket Analysis (Self-Join Co-purchases)**.
-- **Database Programmability & ACID Transactions:** Stored Procedures with `START TRANSACTION` / `ROLLBACK` error handling (`SQLEXCEPTION`), Audit Triggers, and User-Defined Functions (UDFs).
-- **Deep Performance Optimization:** B-Tree indexing benchmarks via `EXPLAIN ANALYZE` (**98.02% query cost reduction**), Leftmost Prefix composite indexing, Covering index zero-disk reads, and **RANGE Table Partitioning** with **Partition Pruning**.
-
----
-
-## 🏛️ Relational Database Schema & ERD
+## Database schema
 
 ```mermaid
 erDiagram
@@ -106,200 +96,112 @@ erDiagram
     }
 ```
 
----
+## Findings
 
-## 📊 Executive Analytics & Strategic Business Insights
+### RFM customer segments
 
-### 1. RFM Customer Segmentation & Revenue Contribution
-Custom SQL segmentation utilizing `NTILE(5)` window functions across Recency, Frequency, and Monetary scores.
-
-<p align="center">
-  <img src="docs/assets/rfm_customer_segments.png" width="90%" alt="RFM Customer Segments">
-</p>
-
-- **Key Finding:** **40.0%** of customer base falls into the **"At Risk"** segment, accounting for **R$ 6.18M** in past revenue. 
-- **Strategic Recommendation:** Launch automated re-engagement win-back campaigns targeting high past spenders before they permanently churn into the "Lost Customers" tier.
-
----
-
-### 2. Cohort Retention Matrix (M1 - M6)
-Calculates dynamic retention rates by tracking customer monthly cohorts from their initial acquisition.
+Customers are scored on recency, frequency and monetary value with `NTILE(5)`.
 
 <p align="center">
-  <img src="docs/assets/cohort_retention_heatmap.png" width="75%" alt="Cohort Retention Heatmap">
+  <img src="docs/assets/rfm_customer_segments.png" width="90%" alt="RFM customer segments">
 </p>
 
-- **Key Finding:** Month +1 retention stabilizes between **0.2% - 0.7%**, indicating Olist operates primarily as a top-of-funnel acquisition platform rather than a high-frequency subscription/replenishment service.
+40.0% of customers fall into the "At Risk" segment. They account for R$ 6.18M of past revenue, so they are the natural first group for a win-back campaign.
 
----
+### Cohort retention
 
-### 3. Category Pareto (80/20 Rule) Concentration
-Cumulative revenue distribution analyzing category dependency using analytical window functions (`SUM() OVER(...)`).
+Customers are grouped by the month of their first order and followed for six months.
 
 <p align="center">
-  <img src="docs/assets/category_pareto_curve.png" width="90%" alt="Category Pareto Curve">
+  <img src="docs/assets/cohort_retention_heatmap.png" width="75%" alt="Cohort retention heatmap">
 </p>
 
-- **Key Finding:** Out of **73 product categories**, the top **18 categories (24.6%)** generate **80.0% of total platform revenue** (led by *Health & Beauty*, *Watches & Gifts*, and *Bed & Bath*).
-- **Strategic Recommendation:** Prioritize merchant acquisition and promotional deals in these 18 locomotive categories to maximize gross margin and inventory velocity.
+Only 0.2% to 0.7% of customers order again in the following month. Growth in this period came almost entirely from new customers.
 
----
+### Revenue by category
 
-### 4. Monthly Revenue Growth & Seasonality Trends
-Tracks month-over-month (MoM) revenue trajectory using `LAG()` window functions.
+Cumulative revenue share per category, calculated with `SUM() OVER (...)`.
 
 <p align="center">
-  <img src="docs/assets/monthly_sales_trend.png" width="90%" alt="Monthly Revenue Trend">
+  <img src="docs/assets/category_pareto_curve.png" width="90%" alt="Category Pareto curve">
 </p>
 
-- **Key Finding:** A major revenue spike of **+53.58% MoM** occurred in **November 2017 (Black Friday)** reaching **R$ 1.15M**, establishing a sustained monthly run-rate of >R$ 1.0M throughout 2018.
+18 of 73 categories (24.6%) bring in 80% of revenue, led by Health & Beauty, Watches & Gifts, and Bed & Bath.
 
----
+### Monthly revenue
 
-## ⚙️ Enterprise Database Programmability & ACID Transactions
+Month-over-month change, calculated with `LAG()`.
 
-### 🛡️ 1. Atomic Order Cancellation with Error Handling (`sp_cancel_order_with_transaction`)
-Implements strict transactional consistency across multiple tables:
-```sql
-DELIMITER //
-CREATE PROCEDURE sp_cancel_order_with_transaction(
-    IN p_order_id VARCHAR(32),
-    OUT p_result_message VARCHAR(255)
-)
-BEGIN
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        SET p_result_message = 'ERROR: Transaction rolled back due to SQL error.';
-    END;
+<p align="center">
+  <img src="docs/assets/monthly_sales_trend.png" width="90%" alt="Monthly revenue trend">
+</p>
 
-    START TRANSACTION;
-        -- 1. Status transition check
-        UPDATE orders SET order_status = 'canceled' WHERE order_id = p_order_id;
-        -- 2. Financial settlement / refund record
-        INSERT INTO order_payments (order_id, payment_sequential, payment_type, payment_installments, payment_value)
-        VALUES (p_order_id, 99, 'refund', 1, 0.00);
-        -- 3. Audit state logging
-        INSERT INTO order_status_audit_log (order_id, old_status, new_status, changed_at)
-        VALUES (p_order_id, 'processing', 'canceled', NOW());
-    COMMIT;
-    SET p_result_message = 'SUCCESS: Order cancelled and refunded atomically.';
-END //
-DELIMITER ;
-```
+Revenue rose 53.58% in November 2017, the month of Black Friday, and reached R$ 1.15M.
 
-### 📋 2. Real-Time State Audit Trigger (`trg_order_status_update_audit`)
-An `AFTER UPDATE` trigger recording every lifecycle change of orders into `order_status_audit_log` with user stamps and microsecond timestamps.
+## Procedures, trigger and function
 
-### 💎 3. VIP Loyalty User-Defined Function (`fn_get_customer_tier`)
-A deterministic scalar function callable directly within `SELECT` queries returning customer loyalty status (`VIP Platinum`, `Gold`, `Silver`, `Standard`) based on cumulative lifetime spend.
+- `sp_get_monthly_executive_report`: orders, revenue, average order value and delay rate for a given month
+- `sp_cancel_order_with_transaction`: cancels an order and writes a log record in one transaction, and rolls both back if either step fails
+- `trg_order_status_update_audit`: records every order status change in `order_status_audit_log`
+- `fn_get_customer_tier`: returns a customer's tier (VIP Platinum, Gold, Silver, Standard) from their total spending on delivered orders
 
----
+## Query optimization
 
-## ⚡ Performance Optimization & Benchmarking
+Costs are the MySQL optimizer's estimates. Times were measured on a local machine.
 
-### 📈 Benchmark Comparison: EXPLAIN ANALYZE
+| Change | Query | Cost before | Cost after | Time |
+| :-- | :-- | --: | --: | :-- |
+| Indexes on dates and join columns | `orders` joined with `customers`, one month, one state | 1,152,437.52 | 22,810.15 | 3.8 s to 0.06 s |
+| Composite index on `(order_status, order_purchase_timestamp)` | `orders` filtered by status and date | 3,156.00 | 701.00 | 26.4 ms to 0.03 ms |
 
-| Optimization Strategy | Target Query Context | Baseline Cost | Optimized Cost | Query Execution Time | Performance Gain |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **B-Tree Foreign Key Indexing** | `orders` ⨝ `order_payments` ⨝ `customers` (Date Filter) | **1,152,437.52** | **22,810.15** | 3.8s ➔ **0.06s** | **⚡ 98.02% Reduction** |
-| **Composite Indexing** | `idx_orders_status_date(order_status, order_purchase_timestamp)` | 3,156.00 (Single Index) | **701.00** | 26.4ms ➔ **0.03ms** | **⚡ 77.78% Reduction** |
-| **Covering Index** | Pure index evaluation (`Using index` / zero data page reads) | Full Row Lookup | **Zero Disk Read** | Instant Memory Read | **⚡ 100% Page Bypass** |
-| **Range Table Partitioning** | `orders_partitioned` by `YEAR(order_purchase_timestamp)` | 3 Full Partitions Scanned | **1 Partition (p2017)** | 1/3 I/O Disk Blocks | **⚡ Partition Pruning Verified** |
+The scripts also show two other cases:
 
----
+- **Leftmost prefix rule:** the composite index is used when the query filters on `order_status`, and skipped when it filters only on the date.
+- **Partition pruning:** `orders_partitioned` is split by year, and a query for 2017 reads only the `p2017` partition.
 
-## 📁 Repository Structure
+## Repository structure
 
 ```text
-ecommerce-growth-customer-analytics/
-├── data/
-│   └── raw/                                # Olist Raw CSV files (Git ignored)
-├── docs/
-│   └── assets/                             # High-res 300 DPI executive charts
-│       ├── category_pareto_curve.png
-│       ├── cohort_retention_heatmap.png
-│       ├── monthly_sales_trend.png
-│       └── rfm_customer_segments.png
-├── notebooks/                              # Interactive exploratory analysis
+├── docs/assets/              Charts used in this README
 ├── scripts/
-│   ├── load_data.py                        # Automated batch ETL pipeline
-│   └── generate_visualizations.py          # Corporate visualization generator
+│   ├── load_data.py          Loads the CSV files into MySQL
+│   └── generate_visualizations.py
 ├── sql/
-│   ├── 01_schema/
-│   │   ├── 01_create_database.sql          # Database initialization
-│   │   └── 02_create_tables.sql            # 8 Normalized DDL table schemas
-│   ├── 02_cleaning/
-│   │   ├── 01_data_quality_checks.sql      # Unified Data Quality Scorecard
-│   │   ├── 02_create_cleaned_views.sql     # Cleaned & Enriched views
-│   │   └── 03_outlier_detection.sql        # Pure SQL IQR outlier engine
-│   ├── 03_analytics/
-│   │   ├── 01_business_kpis.sql            # Executive KPIs & MoM Sales growth
-│   │   ├── 02_rfm_analysis.sql             # RFM Customer segmentation
-│   │   ├── 03_cohort_retention.sql         # Dynamic Cohort retention matrix
-│   │   ├── 04_delivery_and_seller_performance.sql # State SLAs & Pareto 80/20
-│   │   └── 05_market_basket_analysis.sql   # Cross-selling co-purchases
-│   ├── 04_views_procedures/
-│   │   ├── 01_stored_procedures.sql        # Stored Procedures & ACID Transactions
-│   │   ├── 02_triggers.sql                 # Order lifecycle audit triggers
-│   │   └── 03_user_defined_functions.sql   # Customer VIP tier UDF
-│   └── 05_optimization/
-│       ├── 01_indexing_and_performance.sql # B-Tree Indexing & EXPLAIN ANALYZE
-│       ├── 02_composite_and_covering_indexes.sql # Leftmost prefix & Covering index
-│       └── 03_table_partitioning.sql       # Range Partitioning & Pruning proof
-├── .env.example                            # Database credentials template
-├── .gitignore                              # Git exclusion rules
-├── requirements.txt                        # Python dependencies
-└── README.md                               # Project documentation
+│   ├── 01_schema/            Database and tables
+│   ├── 02_cleaning/          Quality checks, cleaned views, outliers
+│   ├── 03_analytics/         KPIs, RFM, cohorts, delivery, basket analysis
+│   ├── 04_views_procedures/  Procedures, trigger, function
+│   └── 05_optimization/      Indexes and partitioning
+├── .env.example
+└── requirements.txt
 ```
 
----
+## Setup
 
-## 🚀 Quickstart & Setup Guide
+1. Clone the repository and install the dependencies:
 
-### 1. Clone & Set Up Environment
-```bash
-git clone https://github.com/gdnz1/ecommerce-growth-customer-analytics.git
-cd ecommerce-growth-customer-analytics
+   ```bash
+   git clone https://github.com/gdnz1/ecommerce-growth-customer-analytics.git
+   cd ecommerce-growth-customer-analytics
+   python -m venv venv
+   source venv/bin/activate  # Windows: venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
 
-# Create and activate virtual environment
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
+2. Download the Olist CSV files into `data/raw/`.
+3. Copy `.env.example` to `.env` and enter your MySQL credentials.
+4. Run `sql/01_schema/01_create_database.sql`, then create the tables and load the data:
 
-# Install dependencies
-pip install -r requirements.txt
-```
+   ```bash
+   python scripts/load_data.py
+   ```
 
-### 2. Configure Database Credentials
-Create a `.env` file in the root directory:
-```env
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_password
-DB_NAME=ecommerce_analysis
-```
+5. Run the files in `sql/02_cleaning/` through `sql/05_optimization/` in order. To recreate the charts:
 
-### 3. Run Automated ETL & Ingestion
-```bash
-python scripts/load_data.py
-```
+   ```bash
+   python scripts/generate_visualizations.py
+   ```
 
-### 4. Generate Executive Visualizations
-```bash
-python scripts/generate_visualizations.py
-```
+## License
 
----
-
-## 💼 Resume-Ready Highlights (For Hiring Managers & CV)
-
-- **Engineered an enterprise e-commerce analytics database** in MySQL 8.0 modeled across 8 normalized tables (>100k records, $15.4M GMV), implementing automated Python ETL and custom Data Quality validation scorecards.
-- **Architected complex SQL analytics engines** including RFM Customer Segmentation, Cohort Retention Heatmaps, Category Pareto (80/20) analysis, and Market Basket co-purchase algorithms utilizing advanced window functions (`NTILE`, `LAG`, `DENSE_RANK`).
-- **Achieved a 98.02% query cost reduction** (1.15M to 22.8k cost) through strategic B-Tree indexing, composite covering indexes, and RANGE table partitioning verified via `EXPLAIN ANALYZE` and Partition Pruning.
-- **Implemented robust database programmability** with ACID-compliant stored procedures (`START TRANSACTION`, `ROLLBACK`, `SQLEXCEPTION` error handlers), automated audit triggers, and User-Defined Functions (UDF).
-
----
-
-## 📜 License
-Distributed under the **MIT License**. See `LICENSE` for more information.
+[MIT](LICENSE)
