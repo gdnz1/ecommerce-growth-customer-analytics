@@ -141,7 +141,7 @@ Revenue rose 53.58% in November 2017, the month of Black Friday, and reached R$ 
 ## Procedures, trigger and function
 
 - `sp_get_monthly_executive_report`: orders, revenue, average order value and delay rate for a given month
-- `sp_cancel_order_with_transaction`: cancels an order and writes a log record in one transaction, and rolls both back if either step fails
+- `sp_cancel_order_with_transaction`: cancels an order in a transaction. The trigger below writes the log record in the same transaction, so both are rolled back if either step fails
 - `trg_order_status_update_audit`: records every order status change in `order_status_audit_log`
 - `fn_get_customer_tier`: returns a customer's tier (VIP Platinum, Gold, Silver, Standard) from their total spending on delivered orders
 
@@ -196,7 +196,7 @@ The scripts also show two other cases:
    python scripts/load_data.py
    ```
 
-5. Run the files in `sql/02_cleaning/` through `sql/05_optimization/` in order. To recreate the charts:
+5. Run the files in `sql/02_cleaning/` through `sql/05_optimization/` in order, but run `02_triggers.sql` before `01_stored_procedures.sql`, because the cancellation procedure relies on the trigger. To recreate the charts:
 
    ```bash
    python scripts/generate_visualizations.py

@@ -60,13 +60,7 @@ BEGIN
         SET order_status = 'canceled'
         WHERE order_id = p_order_id
         ;
-        INSERT INTO order_status_audit_log (
-            order_id, old_status, new_status, changed_at, changed_by
-        )
-        VALUES (
-            p_order_id, 'delivered', 'canceled', NOW(), CURRENT_USER()
-        )
-        ;
+        -- log kaydını trg_order_status_update_audit tetikleyicisi aynı transaction içinde yazar (bkz. 02_triggers.sql)
     COMMIT;
     SET p_result_message = 'BASARILI: Siparis iptal edildi ve log kaydi olusturuldu (COMMIT).';
 
@@ -81,4 +75,5 @@ SELECT @mesaj;
 SELECT *
 FROM order_status_audit_log
 ORDER BY log_id
-DESC LIMIT;
+DESC
+LIMIT 10;
